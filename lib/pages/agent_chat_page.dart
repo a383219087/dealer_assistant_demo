@@ -5,6 +5,7 @@ import '../services/agent_engine.dart';
 import '../models/models.dart';
 import '../widgets/common.dart';
 import 'shell_page.dart';
+import 'shop/logistics_page.dart';
 import 'watch_cars_page.dart';
 
 class AgentChatPage extends StatefulWidget {
@@ -73,6 +74,8 @@ class _AgentChatPageState extends State<AgentChatPage> {
         return '收购线索';
       case AgentMode.costAsk:
         return '最高可收价';
+      case AgentMode.logistics:
+        return '物流追踪';
     }
   }
 
@@ -163,7 +166,7 @@ class _AgentChatPageState extends State<AgentChatPage> {
                   maxLines: 4,
                   textInputAction: TextInputAction.send,
                   decoration: InputDecoration(
-                    hintText: '跟 AI 说：发车 / 找车 / 收购 / 收价…',
+                    hintText: '跟 AI 说：发车 / 找车 / 物流 / 收购 / 收价…',
                     filled: true,
                     fillColor: kBg,
                     contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -204,6 +207,10 @@ class _AgentChatPageState extends State<AgentChatPage> {
     if (a.id.startsWith('watch_more:')) {
       final bucket = a.id.substring('watch_more:'.length);
       Get.to(() => WatchCarsPage(bucket: bucket));
+      return;
+    }
+    if (a.id == 'open_logistics') {
+      Get.to(() => const LogisticsPage());
       return;
     }
     setState(() {

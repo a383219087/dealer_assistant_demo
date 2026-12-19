@@ -12,6 +12,7 @@ class MockStore extends GetxController {
   final costCards = <CostCard>[].obs;
   final approvals = <PriceApproval>[].obs;
   final deliveries = <DeliveryOrder>[].obs;
+  final shipments = <LogisticsShipment>[].obs;
   final publishedNotes = <String>[].obs;
   final roleFilter = '全部'.obs; // 全部 / 销售 / 收购 / 店长
   final focusTab = (-1).obs;
@@ -357,6 +358,64 @@ class MockStore extends GetxController {
         ],
       ),
     ]);
+
+    shipments.assignAll([
+      LogisticsShipment(
+        id: 'lg1',
+        carTitle: '2021款 奔驰GLE',
+        carId: 'g2',
+        kind: LogisticsKind.inbound,
+        fromCity: '宁波',
+        toCity: '杭州',
+        carrier: '金鱼塘板车',
+        waybill: 'JCTS-LG-1021',
+        status: LogisticsStatus.inTransit,
+        currentPlace: '绍兴服务区',
+        eta: now.add(const Duration(hours: 5)),
+        fee: 0.18,
+        events: [
+          LogisticsEvent(at: now.subtract(const Duration(hours: 8)), place: '宁波车场', note: '检测确认，板车揽收'),
+          LogisticsEvent(at: now.subtract(const Duration(hours: 4)), place: '宁波绕城', note: '已装车发运'),
+          LogisticsEvent(at: now.subtract(const Duration(hours: 1)), place: '绍兴服务区', note: '在途，司机报平安'),
+        ],
+      ),
+      LogisticsShipment(
+        id: 'lg2',
+        carTitle: '2022款 比亚迪汉 EV',
+        carId: 'cost-han',
+        kind: LogisticsKind.inbound,
+        fromCity: '嘉兴',
+        toCity: '杭州',
+        carrier: '杭嘉物流',
+        waybill: 'JCTS-LG-1022',
+        status: LogisticsStatus.delayed,
+        currentPlace: '嘉兴南湖装车点',
+        eta: now.subtract(const Duration(hours: 6)),
+        fee: 0.12,
+        events: [
+          LogisticsEvent(at: now.subtract(const Duration(days: 1, hours: 4)), place: '嘉兴看车点', note: '收购成交，预约板车'),
+          LogisticsEvent(at: now.subtract(const Duration(hours: 10)), place: '嘉兴南湖装车点', note: '暴雨封路，发车推迟'),
+        ],
+      ),
+      LogisticsShipment(
+        id: 'lg3',
+        carTitle: '2020款 丰田凯美瑞',
+        carId: 'shop-camry',
+        kind: LogisticsKind.outbound,
+        fromCity: '杭州',
+        toCity: '苏州',
+        carrier: '金鱼塘板车',
+        waybill: 'JCTS-LG-1023',
+        status: LogisticsStatus.picked,
+        currentPlace: '杭州余杭装车点',
+        eta: now.add(const Duration(days: 1)),
+        fee: 0.2,
+        events: [
+          LogisticsEvent(at: now.subtract(const Duration(hours: 3)), place: '杭州店', note: '客户确认苏州交车，预约板车'),
+          LogisticsEvent(at: now.subtract(const Duration(minutes: 40)), place: '杭州余杭装车点', note: '已装车，待出城'),
+        ],
+      ),
+    ]);
   }
 
   List<Vehicle> get shopCars => vehicles.where((v) => v.inShop).toList();
@@ -454,6 +513,24 @@ class MockStore extends GetxController {
             route: 'delivery',
           ));
         }
+      }
+    }
+    for (final s in shipments) {
+      if (!s.isActive) continue;
+      final inboundOk = s.kind == LogisticsKind.inbound && (role == '全部' || role == '收购' || role == '店长');
+      final outboundOk = s.kind == LogisticsKind.outbound && (role == '全部' || role == '销售' || role == '店长');
+      if (!inboundOk && !outboundOk) continue;
+      final dueSoon = s.eta.difference(now).inHours <= 12;
+      if (s.status == LogisticsStatus.delayed || dueSoon || s.status == LogisticsStatus.pending) {
+        tasks.add(TodayTask(
+          id: 'tl-${s.id}',
+          kind: TodayKind.logistics,
+          title: '物流 ${s.carTitle}',
+          reason: s.status == LogisticsStatus.delayed
+              ? '延误 · 现停${s.currentPlace} · ${s.fromCity}→${s.toCity}'
+              : '${s.statusLabel} · ${s.currentPlace} · ${s.fromCity}→${s.toCity}',
+          route: 'logistics:${s.id}',
+        ));
       }
     }
     return tasks;
@@ -620,5 +697,107 @@ class MockStore extends GetxController {
     } catch (_) {
       return null;
     }
+  }
+
+  LogisticsShipment? shipmentById(String id) {
+    try {
+      return shipments.firstWhere((e) => e.id == id);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  LogisticsShipment? shipmentForCar(String carId) {
+    for (final s in shipments) {
+      if (s.carId == carId && s.isActive) return s;
+    }
+    for (final s in shipments) {
+      if (s.carId == carId) return s;
+    }
+    return null;
+  }
+
+  List<LogisticsShipment> searchShipments(String text) {
+    final q = text.replaceAll(' ', '');
+    final hits = shipments.where((s) {
+      return q.contains(s.fromCity) ||
+          q.contains(s.toCity) ||
+          q.contains(s.waybill) ||
+          s.carTitle.contains(q) ||
+          (q.contains('GLE') && s.carTitle.contains('GLE')) ||
+          (q.contains('汉') && s.carTitle.contains('汉')) ||
+          (q.contains('凯美瑞') && s.carTitle.contains('凯美瑞')) ||
+          (q.contains('宁波') && s.fromCity == '宁波') ||
+          (q.contains('嘉兴') && s.fromCity == '嘉兴') ||
+          (q.contains('苏州') && s.toCity == '苏州');
+    }).toList();
+    return hits;
+  }
+
+  String logisticsDigest() {
+    if (shipments.isEmpty) return '现在没有物流单。外地找车成交后，可以说「给这台车安排板车」。';
+    final active = shipments.where((e) => e.isActive).length;
+    final delayed = shipments.where((e) => e.status == LogisticsStatus.delayed).length;
+    final lines = shipments.map((s) {
+      final eta = '${s.eta.month}-${s.eta.day} ${s.eta.hour.toString().padLeft(2, '0')}:00';
+      return '· ${s.carTitle} ${s.kindLabel} ${s.fromCity}→${s.toCity}，${s.statusLabel}，现停${s.currentPlace}，预计 $eta，运费${s.fee}万，运单 ${s.waybill}';
+    }).join('\n');
+    return '在途/未到 $active 单，其中延误 $delayed 单。演示轨迹，不是真实GPS。\n$lines';
+  }
+
+  LogisticsShipment bookFromVehicle(Vehicle car, {LogisticsKind kind = LogisticsKind.inbound}) {
+    final existing = shipmentForCar(car.id);
+    if (existing != null && existing.isActive) return existing;
+    final now = DateTime.now();
+    final from = kind == LogisticsKind.inbound ? car.city : '杭州';
+    final to = kind == LogisticsKind.inbound ? '杭州' : (car.city == '杭州' ? '外地客户' : car.city);
+    final shipment = LogisticsShipment(
+      id: 'lg-${now.millisecondsSinceEpoch}',
+      carTitle: car.title,
+      carId: car.id,
+      kind: kind,
+      fromCity: from,
+      toCity: to,
+      carrier: '金鱼塘板车',
+      waybill: 'JCTS-LG-${now.millisecondsSinceEpoch % 10000}',
+      status: LogisticsStatus.pending,
+      currentPlace: '$from装车点',
+      eta: now.add(Duration(hours: car.distanceKm > 100 ? 18 : 10)),
+      fee: car.logistics == 0 ? 0.15 : car.logistics,
+      events: [
+        LogisticsEvent(at: now, place: '$from装车点', note: 'AI 已预约板车（演示）'),
+      ],
+    );
+    shipments.insert(0, shipment);
+    return shipment;
+  }
+
+  void advanceShipment(String id) {
+    final s = shipmentById(id);
+    if (s == null || !s.isActive) return;
+    final now = DateTime.now();
+    switch (s.status) {
+      case LogisticsStatus.pending:
+        s.status = LogisticsStatus.picked;
+        s.currentPlace = '${s.fromCity}装车点';
+        s.events.add(LogisticsEvent(at: now, place: s.currentPlace, note: '已装车（演示推进）'));
+        break;
+      case LogisticsStatus.picked:
+      case LogisticsStatus.delayed:
+        s.status = LogisticsStatus.inTransit;
+        s.currentPlace = '${s.fromCity}至${s.toCity}高速';
+        s.eta = now.add(const Duration(hours: 4));
+        s.events.add(LogisticsEvent(at: now, place: s.currentPlace, note: '恢复发运，在途（演示推进）'));
+        break;
+      case LogisticsStatus.inTransit:
+        s.status = LogisticsStatus.arrived;
+        s.currentPlace = '${s.toCity}${s.kind == LogisticsKind.inbound ? '店' : '交车点'}';
+        s.eta = now;
+        s.events.add(LogisticsEvent(at: now, place: s.currentPlace, note: '已到达（演示推进）'));
+        break;
+      case LogisticsStatus.arrived:
+        break;
+    }
+    shipments.refresh();
   }
 }

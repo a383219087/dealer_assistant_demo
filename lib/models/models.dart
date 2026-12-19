@@ -327,7 +327,70 @@ class DeliveryOrder {
   int get missing => items.where((e) => !e.done).length;
 }
 
-enum TodayKind { customer, buyLead, stock, approval, delivery }
+enum LogisticsKind { inbound, outbound }
+
+enum LogisticsStatus { pending, picked, inTransit, delayed, arrived }
+
+class LogisticsEvent {
+  final DateTime at;
+  final String place;
+  final String note;
+
+  const LogisticsEvent({required this.at, required this.place, required this.note});
+}
+
+class LogisticsShipment {
+  final String id;
+  final String carTitle;
+  final String? carId;
+  final LogisticsKind kind;
+  String fromCity;
+  String toCity;
+  String carrier;
+  String waybill;
+  LogisticsStatus status;
+  String currentPlace;
+  DateTime eta;
+  double fee;
+  final List<LogisticsEvent> events;
+
+  LogisticsShipment({
+    required this.id,
+    required this.carTitle,
+    this.carId,
+    required this.kind,
+    required this.fromCity,
+    required this.toCity,
+    required this.carrier,
+    required this.waybill,
+    required this.status,
+    required this.currentPlace,
+    required this.eta,
+    required this.fee,
+    required this.events,
+  });
+
+  bool get isActive => status != LogisticsStatus.arrived;
+
+  String get kindLabel => kind == LogisticsKind.inbound ? '收购入店' : '售出交车';
+
+  String get statusLabel {
+    switch (status) {
+      case LogisticsStatus.pending:
+        return '待揽收';
+      case LogisticsStatus.picked:
+        return '已装车';
+      case LogisticsStatus.inTransit:
+        return '在途';
+      case LogisticsStatus.delayed:
+        return '延误';
+      case LogisticsStatus.arrived:
+        return '已到达';
+    }
+  }
+}
+
+enum TodayKind { customer, buyLead, stock, approval, delivery, logistics }
 
 class TodayTask {
   final String id;

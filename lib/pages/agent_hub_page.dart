@@ -55,6 +55,12 @@ class AgentHubPage extends StatelessWidget {
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Get.to(() => const AgentChatPage(mode: AgentMode.costAsk)),
           ),
+          SectionCard(
+            title: '查物流 / 约板车',
+            subtitle: '在途汇总、延误说明，外地车可预约板车。',
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Get.to(() => const AgentChatPage(mode: AgentMode.logistics)),
+          ),
         ],
       ),
     );

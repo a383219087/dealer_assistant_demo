@@ -6,6 +6,7 @@ import '../data/mock_store.dart';
 import '../models/models.dart';
 import '../widgets/common.dart';
 import 'shop/cost_card_page.dart';
+import 'shop/logistics_page.dart';
 
 class CarDetailPage extends StatelessWidget {
   final String carId;
@@ -59,6 +60,14 @@ class CarDetailPage extends StatelessWidget {
             title: '客户问事故和里程',
             subtitle: '${car.claimText.isEmpty ? '出险按报告状态说明' : car.claimText}。维保：${car.maintainText.isEmpty ? '按有效/过期状态说明' : car.maintainText}。',
           ),
+          if (MockStore.to.shipmentForCar(car.id) != null)
+            SectionCard(
+              title: '物流 ${MockStore.to.shipmentForCar(car.id)!.statusLabel}',
+              subtitle:
+                  '${MockStore.to.shipmentForCar(car.id)!.fromCity} → ${MockStore.to.shipmentForCar(car.id)!.toCity} · 现停 ${MockStore.to.shipmentForCar(car.id)!.currentPlace}',
+              trailing: const Icon(Icons.local_shipping_outlined, color: kAccent),
+              onTap: () => Get.to(() => LogisticsPage(focusId: MockStore.to.shipmentForCar(car.id)!.id)),
+            ),
           const SizedBox(height: 8),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: kAccent),

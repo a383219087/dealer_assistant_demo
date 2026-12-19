@@ -5,6 +5,7 @@ import '../data/mock_store.dart';
 import '../models/models.dart';
 import '../widgets/common.dart';
 import 'car_detail_page.dart';
+import 'shop/logistics_page.dart';
 
 class InventoryPage extends StatelessWidget {
   const InventoryPage({super.key});
@@ -23,29 +24,55 @@ class InventoryPage extends StatelessWidget {
       body: Obx(() {
         store.vehicles.length;
         store.customers.length;
+        store.shipments.length;
         final cars = store.shopCars;
+        final inbound = store.shipments.where((s) => s.kind == LogisticsKind.inbound && s.isActive).toList();
         return PageContent(
           maxWidth: 880,
           child: LayoutBuilder(
             builder: (context, constraints) {
               final grid = constraints.maxWidth >= 640;
+              final banner = inbound.isEmpty
+                  ? null
+                  : SectionCard(
+                      title: '有 ${inbound.length} 台收购车在路上',
+                      subtitle: inbound.map((s) => '${s.carTitle} · ${s.statusLabel} · ${s.currentPlace}').join('\n'),
+                      trailing: const Icon(Icons.local_shipping_outlined, color: kAccent),
+                      onTap: () => Get.to(() => const LogisticsPage()),
+                    );
               if (!grid) {
                 return ListView.builder(
                   padding: const EdgeInsets.all(16),
-                  itemCount: cars.length,
-                  itemBuilder: (_, i) => _carCard(store, cars[i]),
+                  itemCount: cars.length + (banner == null ? 0 : 1),
+                  itemBuilder: (_, i) {
+                    if (banner != null && i == 0) return banner;
+                    return _carCard(store, cars[banner == null ? i : i - 1]);
+                  },
                 );
               }
-              return GridView.builder(
-                padding: const EdgeInsets.all(16),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  mainAxisSpacing: 12,
-                  crossAxisSpacing: 12,
-                  childAspectRatio: 1.55,
-                ),
-                itemCount: cars.length,
-                itemBuilder: (_, i) => _carCard(store, cars[i], compact: true),
+              return CustomScrollView(
+                slivers: [
+                  if (banner != null)
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                      sliver: SliverToBoxAdapter(child: banner),
+                    ),
+                  SliverPadding(
+                    padding: const EdgeInsets.all(16),
+                    sliver: SliverGrid(
+                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 2,
+                        mainAxisSpacing: 12,
+                        crossAxisSpacing: 12,
+                        childAspectRatio: 1.55,
+                      ),
+                      delegate: SliverChildBuilderDelegate(
+                        (_, i) => _carCard(store, cars[i], compact: true),
+                        childCount: cars.length,
+                      ),
+                    ),
+                  ),
+                ],
               );
             },
           ),

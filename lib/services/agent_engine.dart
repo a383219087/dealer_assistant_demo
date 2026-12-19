@@ -4,7 +4,7 @@ import '../data/mock_store.dart';
 import '../data/watch_prefs_store.dart';
 import '../models/models.dart';
 
-enum AgentMode { chat, publish, find, buyLead, costAsk }
+enum AgentMode { chat, publish, find, buyLead, costAsk, logistics }
 
 class AgentSession {
   AgentSession(this.mode);
@@ -40,13 +40,14 @@ class AgentSession {
     AgentAction('ex_wholesale', '发批发'),
     AgentAction('ex_lead', '记收购线索'),
     AgentAction('ex_cost', '问最高可收价'),
+    AgentAction('ex_logistics', '查物流'),
   ];
 
   void start() {
     switch (mode) {
       case AgentMode.chat:
         _ai(
-          '你好，我是金鱼塘二手车交易管理系统（JCTS）的 AI 助手。直接说要办的事：发车、找车、记一位客户、整理企业微信里的客户和聊天线索。',
+          '你好，我是金鱼塘二手车交易管理系统（JCTS）的 AI 助手。直接说要办的事：发车、找车、查物流、记一位客户、整理企业微信里的客户和聊天线索。',
           actions: chatQuickActions,
         );
         emitWatchDigest();
@@ -73,6 +74,13 @@ class AgentSession {
           AgentAction('ex_cost', '这台凯美瑞最高收到多少'),
         ]);
         break;
+      case AgentMode.logistics:
+        _ai('问在途、延误或给外地车预约板车。例如「现在有哪些车在路上」「嘉兴汉为什么延误」。', actions: const [
+          AgentAction('ex_logistics', '现在有哪些车在路上'),
+          AgentAction('ask_delay', '嘉兴汉为什么延误'),
+          AgentAction('book_remote', '给宁波GLE安排板车'),
+        ]);
+        break;
     }
   }
 
@@ -82,6 +90,11 @@ class AgentSession {
     lines.add(AgentLine(self: true, text: text));
     if (_unrelated(text)) {
       _reject();
+      return;
+    }
+    if (_isLogistics(text)) {
+      mode = AgentMode.logistics;
+      _onLogistics(text);
       return;
     }
     if (mode == AgentMode.chat) {
@@ -106,6 +119,9 @@ class AgentSession {
         break;
       case AgentMode.costAsk:
         _onCost(text);
+        break;
+      case AgentMode.logistics:
+        _onLogistics(text);
         break;
     }
   }
@@ -168,7 +184,7 @@ class AgentSession {
       return;
     }
     _ai(
-      '可以说：发车、找车、记一位客户、整理企微、批发、记收购线索、问最高可收价。',
+      '可以说：发车、找车、查物流、记一位客户、整理企微、批发、记收购线索、问最高可收价。',
       actions: chatQuickActions,
     );
   }
@@ -198,6 +214,21 @@ class AgentSession {
         break;
       case 'ex_wecom':
         user('整理企业微信里的客户和聊天线索');
+        break;
+      case 'ex_logistics':
+        user('现在有哪些车在路上');
+        break;
+      case 'ask_delay':
+        user('嘉兴汉为什么延误');
+        break;
+      case 'book_remote':
+        _bookRemote();
+        break;
+      case 'open_logistics':
+        _ai('运单列表在「管店 · 物流追踪」。这里先给你汇总。\n${MockStore.to.logisticsDigest()}', card: 'logistics', actions: const [
+          AgentAction('ex_logistics', '刷新在途'),
+          AgentAction('book_remote', '给宁波GLE安排板车'),
+        ]);
         break;
       case 'refresh_watch':
         emitWatchDigest(replacePrevious: true);
@@ -301,6 +332,18 @@ class AgentSession {
           mileage = id.substring(6);
           color ??= '白色';
           _priceCard();
+        } else if (id.startsWith('advance:')) {
+          final sid = id.substring(8);
+          MockStore.to.advanceShipment(sid);
+          final s = MockStore.to.shipmentById(sid);
+          if (s == null) {
+            _ai('这单运单找不到了。');
+          } else {
+            _ai('${s.carTitle} 已推进到：${s.statusLabel}，现停 ${s.currentPlace}。演示节点，不是真实GPS。', card: 'logistics', data: {'id': s.id}, actions: [
+              const AgentAction('open_logistics', '打开物流追踪'),
+              if (s.isActive) AgentAction('advance:${s.id}', '再推进一站'),
+            ]);
+          }
         }
     }
   }
@@ -459,10 +502,11 @@ class AgentSession {
       return '$name：${car.title}，报价${car.price}万，物流${car.logistics}万，合计${car.landed.toStringAsFixed(2)}万，${car.accident ? '事故车' : '非事故'}';
     }
 
-    _ai('${one('距离最近', near)}\n${one('物流后性价比最高', value)}\n${one('和描述最一致', match)}', card: 'recommend', actions: const [
+    _ai('${one('距离最近', near)}\n${one('物流后性价比最高', value)}\n${one('和描述最一致', match)}\n外地车谈妥后，我可以帮你预约板车并跟在途。', card: 'recommend', actions: const [
       AgentAction('more_near', '距离最近 · 更多'),
       AgentAction('more_value', '物流划算 · 更多'),
       AgentAction('more_match', '描述一致 · 更多'),
+      AgentAction('book_remote', '给外地车安排板车'),
       AgentAction('unsatisfied', '不太满意'),
     ]);
   }
@@ -564,13 +608,14 @@ class AgentSession {
       '发', '车', '宝马', '奔驰', 'GLE', '凯美瑞', '汉', '公里', '批发', '求购', '收购', '事故',
       '照片', '图片', '白', '黑', '不满意', '钥匙', '收', '最高', '可收', '杭州', '万',
       '客户', '企微', '企业微信', '先生', '女士', '预算', '跟进', '置换',
+      '物流', '板车', '运单', '在途', '路上', '托运', '延误', '运到', '到哪',
     ];
     return !known.any(text.contains);
   }
 
   void _reject() {
     if (mode == AgentMode.chat) {
-      _ai('这事我暂不能办。可以说发车、找车、记一位客户、整理企微或问最高可收价。', actions: chatQuickActions);
+      _ai('这事我暂不能办。可以说发车、找车、查物流、记一位客户、整理企微或问最高可收价。', actions: chatQuickActions);
       return;
     }
     if (mode == AgentMode.publish) {
@@ -578,7 +623,15 @@ class AgentSession {
       return;
     }
     if (mode == AgentMode.find) {
-      _ai('我现在可以帮你找车，或按条件发求购、收购、批发。');
+      _ai('我现在可以帮你找车，或按条件发求购、收购、批发。外地车也可以说「安排板车」。');
+      return;
+    }
+    if (mode == AgentMode.logistics) {
+      _ai('可以说在途汇总、某台车到哪了，或给外地车安排板车。', actions: const [
+        AgentAction('ex_logistics', '现在有哪些车在路上'),
+        AgentAction('ask_delay', '嘉兴汉为什么延误'),
+        AgentAction('book_remote', '给宁波GLE安排板车'),
+      ]);
       return;
     }
     _ai('请说和收购或收车价格相关的话。');
@@ -616,6 +669,89 @@ class AgentSession {
     }
     final lines = added.map((c) => '${c.source} · ${c.name} · ${c.intentCar} · ${c.budget}万 · ${c.note}').join('\n');
     _ai('从企业微信整理出 ${added.length} 条，已放进客户跟进：\n$lines', card: 'done');
+  }
+
+  bool _isLogistics(String text) {
+    const keys = ['物流', '板车', '运单', '在途', '在路上', '托运', '运到哪', '到哪了', '延误'];
+    return keys.any(text.contains);
+  }
+
+  void _onLogistics(String text) {
+    final store = MockStore.to;
+    if (text.contains('安排') || text.contains('预约') || text.contains('叫板车') || text.contains('发运')) {
+      _bookRemote(hint: text);
+      return;
+    }
+    final hits = store.searchShipments(text);
+    if (hits.length == 1 || (hits.isNotEmpty && (text.contains('哪') || text.contains('延误') || text.contains('到了')))) {
+      final s = hits.first;
+      final delay = s.status == LogisticsStatus.delayed
+          ? '延误原因（演示）：${s.events.isEmpty ? '承运未更新' : s.events.last.note}。人去打电话确认，我只根据运单说话。'
+          : '按运单节点说明，不是实时 GPS。';
+      _ai(
+        '${s.carTitle} ${s.kindLabel}\n'
+        '${s.fromCity} → ${s.toCity} · ${s.statusLabel}\n'
+        '现停 ${s.currentPlace} · 承运 ${s.carrier} · 运单 ${s.waybill}\n'
+        '预计 ${s.eta.month}-${s.eta.day} ${s.eta.hour}:00 到 · 运费 ${s.fee}万\n'
+        '$delay',
+        card: 'logistics',
+        data: {'id': s.id},
+        actions: [
+          const AgentAction('open_logistics', '看全部运单'),
+          if (s.isActive) AgentAction('advance:${s.id}', '演示推进一站'),
+          const AgentAction('ex_logistics', '汇总在途'),
+        ],
+      );
+      return;
+    }
+    _ai(store.logisticsDigest(), card: 'logistics', actions: const [
+      AgentAction('open_logistics', '打开物流追踪'),
+      AgentAction('ask_delay', '嘉兴汉为什么延误'),
+      AgentAction('book_remote', '给宁波GLE安排板车'),
+    ]);
+  }
+
+  void _bookRemote({String hint = ''}) {
+    final store = MockStore.to;
+    Vehicle? car;
+    if (hint.contains('宁波') || hint.contains('GLE')) car = store.carById('g2');
+    if (hint.contains('上海')) car = store.carById('g3');
+    if (hint.contains('嘉兴')) car = store.carById('g5');
+    if (car == null) {
+      final remotes = recommend('value').where((c) => c.city != '杭州').toList();
+      for (final c in remotes) {
+        final live = store.shipmentForCar(c.id);
+        if (live == null || !live.isActive) {
+          car = c;
+          break;
+        }
+      }
+      car ??= remotes.isEmpty ? store.carById('g2') : remotes.first;
+    }
+    car ??= store.carById('g2');
+    if (car == null) {
+      _ai('没找到可预约板车的外地车。');
+      return;
+    }
+    final existed = store.shipmentForCar(car.id);
+    final s = store.bookFromVehicle(car);
+    if (existed != null && existed.isActive && existed.id == s.id && existed.status != LogisticsStatus.pending) {
+      _ai('${car.title} 已经在运：${s.statusLabel}，现停${s.currentPlace}。运单 ${s.waybill}。', card: 'logistics', data: {'id': s.id}, actions: const [
+        AgentAction('open_logistics', '打开物流追踪'),
+        AgentAction('ex_logistics', '汇总在途'),
+      ]);
+      return;
+    }
+    _ai(
+      '已给 ${car.title} 预约板车（演示）。${s.fromCity} → ${s.toCity}，运费约 ${s.fee}万，运单 ${s.waybill}。'
+      '板车公司确认和付款仍由人完成。可到「管店 · 物流追踪」看节点。',
+      card: 'done',
+      data: {'id': s.id},
+      actions: [
+        const AgentAction('open_logistics', '打开物流追踪'),
+        AgentAction('advance:${s.id}', '演示推进一站'),
+      ],
+    );
   }
 
   void _ai(String text, {String? card, Map<String, Object?> data = const {}, List<AgentAction> actions = const []}) {

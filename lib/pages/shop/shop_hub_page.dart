@@ -7,6 +7,7 @@ import 'buy_leads_page.dart';
 import 'cost_card_page.dart';
 import 'customers_page.dart';
 import 'delivery_page.dart';
+import 'logistics_page.dart';
 import 'reports_page.dart';
 
 class ShopHubPage extends StatelessWidget {
@@ -17,6 +18,7 @@ class ShopHubPage extends StatelessWidget {
     _ShopTile('客户跟进', '一句话新增 · 企微整理', Icons.people_outline, _ShopRoute.customers),
     _ShopTile('收购线索', '关注条件 · 三类车源', Icons.handshake_outlined, _ShopRoute.buyLeads),
     _ShopTile('交车清单', '证件手续缺项高亮', Icons.checklist_outlined, _ShopRoute.delivery),
+    _ShopTile('物流追踪', '板车在途 · 延误提醒', Icons.local_shipping_outlined, _ShopRoute.logistics),
     _ShopTile('让价审批', '低于底价需店长确认', Icons.gavel_outlined, _ShopRoute.approvals),
     _ShopTile('单车成本卡', '最高可收价与批发退路', Icons.calculate_outlined, _ShopRoute.cost),
   ];
@@ -47,7 +49,7 @@ class ShopHubPage extends StatelessWidget {
                       children: [
                         Text('收费能力', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
                         SizedBox(height: 4),
-                        Text('客户、交车、审批、收购成本、经营报表。演示默认店长已登录。', style: TextStyle(color: kMuted, height: 1.35)),
+                        Text('客户、交车、物流、审批、收购成本、经营报表。演示默认店长已登录。', style: TextStyle(color: kMuted, height: 1.35)),
                       ],
                     ),
                   ),
@@ -97,6 +99,9 @@ class ShopHubPage extends StatelessWidget {
       case _ShopRoute.delivery:
         Get.to(() => const DeliveryPage());
         break;
+      case _ShopRoute.logistics:
+        Get.to(() => const LogisticsPage());
+        break;
       case _ShopRoute.approvals:
         Get.to(() => const ApprovalsPage());
         break;
@@ -107,7 +112,7 @@ class ShopHubPage extends StatelessWidget {
   }
 }
 
-enum _ShopRoute { reports, customers, buyLeads, delivery, approvals, cost }
+enum _ShopRoute { reports, customers, buyLeads, delivery, logistics, approvals, cost }
 
 class _ShopTile {
   final String title;

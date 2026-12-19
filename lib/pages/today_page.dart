@@ -11,6 +11,7 @@ import 'shop/approvals_page.dart';
 import 'shop/buy_leads_page.dart';
 import 'shop/customers_page.dart';
 import 'shop/delivery_page.dart';
+import 'shop/logistics_page.dart';
 
 class TodayPage extends StatelessWidget {
   const TodayPage({super.key});
@@ -46,6 +47,7 @@ class TodayPage extends StatelessWidget {
         elevation: 0,
       ),
       body: Obx(() {
+        store.shipments.length;
         final tasks = store.todayTasks();
         return PageContent(
           child: ListView(
@@ -110,6 +112,8 @@ class TodayPage extends StatelessWidget {
         return Icons.gavel_outlined;
       case TodayKind.delivery:
         return Icons.checklist_outlined;
+      case TodayKind.logistics:
+        return Icons.local_shipping_outlined;
     }
   }
 
@@ -122,6 +126,8 @@ class TodayPage extends StatelessWidget {
       Get.to(() => const ApprovalsPage());
     } else if (t.route == 'delivery') {
       Get.to(() => const DeliveryPage());
+    } else if (t.route.startsWith('logistics:')) {
+      Get.to(() => LogisticsPage(focusId: t.route.substring(10)));
     } else if (t.route.startsWith('car:')) {
       Get.to(() => CarDetailPage(carId: t.route.substring(4)));
     }
@@ -160,7 +166,7 @@ class _ChatEntryBanner extends StatelessWidget {
                   children: [
                     Text('跟 AI 助手聊天', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)),
                     SizedBox(height: 4),
-                    Text('发车 · 找车 · 收购 · 收价，一句话让它干活', style: TextStyle(color: Colors.white70, fontSize: 13, height: 1.3)),
+                    Text('发车 · 找车 · 物流 · 收购 · 收价，一句话让它干活', style: TextStyle(color: Colors.white70, fontSize: 13, height: 1.3)),
                   ],
                 ),
               ),
