@@ -13,16 +13,16 @@ Future<void> main() async {
   Get.put(MockStore());
   final watches = Get.put(WatchPrefsStore());
   await watches.load();
-  runApp(const DealerAssistantApp());
+  runApp(const JctsApp());
 }
 
-class DealerAssistantApp extends StatelessWidget {
-  const DealerAssistantApp({super.key});
+class JctsApp extends StatelessWidget {
+  const JctsApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return GetMaterialApp(
-      title: '车商助手 Demo',
+      title: '金鱼塘二手车交易管理系统',
       debugShowCheckedModeBanner: false,
       scrollBehavior: const _AppScrollBehavior(),
       theme: ThemeData(

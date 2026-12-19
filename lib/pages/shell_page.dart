@@ -79,6 +79,32 @@ class ShellPage extends StatelessWidget {
                     selectedIconTheme: const IconThemeData(color: kAccent),
                     selectedLabelTextStyle: const TextStyle(color: kAccent, fontWeight: FontWeight.w700),
                     labelType: NavigationRailLabelType.all,
+                    leading: Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Column(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: Image.asset(
+                              'assets/brand/jcts-logo-icon.png',
+                              width: 48,
+                              height: 48,
+                              fit: BoxFit.cover,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          const Text(
+                            'JCTS',
+                            style: TextStyle(
+                              color: kAccent,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 12,
+                              letterSpacing: 1.2,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                     destinations: _railDestinations,
                   ),
                   const VerticalDivider(width: 1, thickness: 1),

@@ -12,7 +12,7 @@ void main() {
     Get.put(MockStore());
     final w = Get.put(WatchPrefsStore());
     await w.load();
-    await tester.pumpWidget(const DealerAssistantApp());
+    await tester.pumpWidget(const JctsApp());
     await tester.pumpAndSettle();
 
     expect(find.text('今日'), findsWidgets);
@@ -24,7 +24,7 @@ void main() {
 
     await tester.tap(find.text('AI 聊天').last);
     await tester.pumpAndSettle();
-    expect(find.textContaining('AI 助手'), findsWidgets);
+    expect(find.textContaining('JCTS'), findsWidgets);
     expect(find.textContaining('直接说'), findsWidgets);
 
     await tester.tap(find.text('管店').last);

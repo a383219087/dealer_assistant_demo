@@ -46,7 +46,7 @@ class AgentSession {
     switch (mode) {
       case AgentMode.chat:
         _ai(
-          '你好，我是店里的 AI 助手。直接说要办的事：发车、找车、记一位客户、整理企业微信里的客户和聊天线索。',
+          '你好，我是金鱼塘二手车交易管理系统（JCTS）的 AI 助手。直接说要办的事：发车、找车、记一位客户、整理企业微信里的客户和聊天线索。',
           actions: chatQuickActions,
         );
         emitWatchDigest();

@@ -1,4 +1,8 @@
-# 车商助手 Demo
+# 金鱼塘二手车交易管理系统（JCTS）
+
+**JinYuTang Used Car Trading Management System** · 简称 **JCTS**
+
+品牌标识见 [`assets/brand/`](assets/brand/)：圆形金鱼+车标图标、横版中英文 lockup。
 
 可运行的二期收费助手原型。含一期发车 / 找车 / 车况，以及客户跟进、交车清单、让价审批、收购成本卡。全部本地假数据。
 

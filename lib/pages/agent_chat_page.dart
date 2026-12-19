@@ -64,7 +64,7 @@ class _AgentChatPageState extends State<AgentChatPage> {
   String get title {
     switch (session.mode) {
       case AgentMode.chat:
-        return 'AI 助手';
+        return 'JCTS 助手';
       case AgentMode.publish:
         return '发车中';
       case AgentMode.find:
